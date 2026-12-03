@@ -69,7 +69,8 @@ public class TransactionEventPublisher {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while publishing event", e);
         } catch (ExecutionException | TimeoutException e) {
-            throw new IllegalStateException("Kafka publish failed: " + e.getMessage(), e);
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw new IllegalStateException("Kafka publish failed: " + cause, e);
         }
     }
 
