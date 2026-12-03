@@ -67,13 +67,15 @@ flowchart LR
 
 ## Быстрый старт
 
+**Требования:** Docker Desktop (или Docker Engine + Compose v2), около 8 ГБ свободной памяти; первая сборка занимает 5-15 минут, дальше запуск быстрее.
+
 Backend и инфраструктура:
 
 ```bash
 git clone https://github.com/Korteng/finance-manager.git
 cd finance-manager
 cp .env.example .env
-# отредактируй .env - задай реальные пароли для БД и свой APP_JWT_SECRET
+# для демо значения из .env.example можно не менять; для реального развёртывания задай свои пароли для БД и свой APP_JWT_SECRET
 docker compose up --build
 ```
 
@@ -94,6 +96,8 @@ docker compose up --build
 | Grafana | http://localhost:3000 (admin/admin) |
 | Kafka | localhost:9092 |
 | python-observer | http://localhost:9100/metrics |
+
+Чтобы посмотреть приложение, открой http://localhost:3001, зарегистрируй пользователя (логин от 3 символов, пароль от 6) и войди. Категории транзакций создаются миграцией Flyway автоматически.
 
 Для дев-режима фронтенда с hot-reload (вместо контейнера) - отдельно, в соседней консоли:
 
