@@ -17,11 +17,13 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -87,5 +89,38 @@ class TransactionEventPublisherTest {
         ReflectionTestUtils.invokeMethod(publisher, "publishFallback", event, new RuntimeException("boom"));
 
         verify(rabbitTemplate).convertAndSend("transaction-events.dlx.exchange", "process", event);
+    }
+
+    @Test
+    void publish_Throws_WhenKafkaSendFutureFails() {
+        TransactionEvent event = event();
+        when(kafkaTemplate.send(anyString(), anyString(), any(TransactionEvent.class)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
+
+        assertThatThrownBy(() -> publisher.publish(event))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Kafka publish failed");
+    }
+
+    @Test
+    void publishDirect_SendsEventToKafka() {
+        TransactionEvent event = event();
+        when(kafkaTemplate.send(anyString(), anyString(), any(TransactionEvent.class)))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        publisher.publishDirect(event);
+
+        verify(kafkaTemplate).send(eq("transaction-events"), eq(event.getEventId().toString()), eq(event));
+    }
+
+    @Test
+    void publishDirect_Throws_AndDoesNotTouchRabbit_WhenKafkaSendFails() {
+        TransactionEvent event = event();
+        when(kafkaTemplate.send(anyString(), anyString(), any(TransactionEvent.class)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
+
+        assertThatThrownBy(() -> publisher.publishDirect(event))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(rabbitTemplate);
     }
 }

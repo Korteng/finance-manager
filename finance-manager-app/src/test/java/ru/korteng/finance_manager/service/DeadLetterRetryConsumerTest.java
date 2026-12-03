@@ -83,7 +83,7 @@ class DeadLetterRetryConsumerTest {
         Message message = message(1);
         TransactionEvent event = event();
         when(messageConverter.fromMessage(message)).thenReturn(event);
-        doThrow(new RuntimeException("kafka still down")).when(eventPublisher).publish(event);
+        doThrow(new RuntimeException("kafka still down")).when(eventPublisher).publishDirect(event);
 
         assertThatThrownBy(() -> consumer.onMessage(message))
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
@@ -96,7 +96,7 @@ class DeadLetterRetryConsumerTest {
         Message message = message(2); // attempt = deathCount(2) + 1 = 3 == maxRetryAttempts
         TransactionEvent event = event();
         when(messageConverter.fromMessage(message)).thenReturn(event);
-        doThrow(new RuntimeException("kafka still down")).when(eventPublisher).publish(event);
+        doThrow(new RuntimeException("kafka still down")).when(eventPublisher).publishDirect(event);
 
         assertThatCode(() -> consumer.onMessage(message)).doesNotThrowAnyException();
 

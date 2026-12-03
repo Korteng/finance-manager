@@ -49,7 +49,7 @@ public class DeadLetterRetryConsumer {
         int attempt = deathCount(message) + 1;
 
         try {
-            eventPublisher.publish(event);
+            eventPublisher.publishDirect(event);
             log.info("Dead-letter retry succeeded for {} event, eventId={}, attempt={}",
                     event.getEventType(), event.getEventId(), attempt);
         } catch (Exception ex) {

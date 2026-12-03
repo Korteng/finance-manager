@@ -27,6 +27,11 @@ public class KafkaProducerConfig {
         config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
         config.put(JsonSerializer.ADD_TYPE_INFO_HEADERS, false);
+        // короткие таймауты: при недоступном брокере ошибка должна прийти за секунды,
+        // а не через дефолтные 60 с блокировки / 120 с delivery timeout
+        config.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 2000);
+        config.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 2000);
+        config.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 4000);
         return new DefaultKafkaProducerFactory<>(config);
     }
 

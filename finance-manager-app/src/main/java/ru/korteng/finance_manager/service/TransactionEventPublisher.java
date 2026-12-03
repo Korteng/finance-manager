@@ -10,6 +10,10 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import ru.korteng.finance_manager.event.TransactionEvent;
 
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
 /**
  * Публикация событий в Kafka, обёрнутая в circuit breaker + retry.
  * <p>
@@ -24,6 +28,7 @@ import ru.korteng.finance_manager.event.TransactionEvent;
 public class TransactionEventPublisher {
 
     private static final String TOPIC = "transaction-events";
+    private static final long SEND_TIMEOUT_SECONDS = 5;
 
     private final KafkaTemplate<String, TransactionEvent> kafkaTemplate;
     private final RabbitTemplate rabbitTemplate;
@@ -37,8 +42,35 @@ public class TransactionEventPublisher {
     @CircuitBreaker(name = "kafkaPublisher", fallbackMethod = "publishFallback")
     @Retry(name = "kafkaPublisher")
     public void publish(TransactionEvent event) {
-        kafkaTemplate.send(TOPIC, event.getEventId().toString(), event);
+        sendAndWait(event);
         log.info("Published {} event, eventId={}", event.getEventType(), event.getEventId());
+    }
+
+    /**
+     * Для DeadLetterRetryConsumer: без circuit breaker, retry и fallback, при ошибке бросает
+     * исключение. Если бы консьюмер звал publish(), fallback при недоступной Kafka сразу
+     * возвращал бы событие в очередь process (без TTL и без счётчика попыток) - получился бы цикл.
+     */
+    public void publishDirect(TransactionEvent event) {
+        sendAndWait(event);
+        log.info("Published {} event from dead-letter retry, eventId={}", event.getEventType(), event.getEventId());
+    }
+
+    /**
+     * KafkaTemplate.send() асинхронный: при недоступном брокере он не бросает исключение,
+     * а возвращает упавший future. Без ожидания результата Resilience4j видит "успех",
+     * и событие теряется молча. Поэтому ждём подтверждение от брокера с коротким таймаутом.
+     */
+    private void sendAndWait(TransactionEvent event) {
+        try {
+            kafkaTemplate.send(TOPIC, event.getEventId().toString(), event)
+                    .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while publishing event", e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("Kafka publish failed: " + e.getMessage(), e);
+        }
     }
 
     /**
